@@ -1,0 +1,17 @@
+{
+  "name": "Pulsprotokoll",
+  "short_name": "Pulsprotokoll",
+  "description": "Puls- und RR-Messung mit dem Polar-Brustgurt, Auswertung und Export",
+  "lang": "de",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#ffffff",
+  "theme_color": "#ffffff",
+  "icons": [
+    {"src": "icon-192.png", "sizes": "192x192", "type": "image/png"},
+    {"src": "icon-512.png", "sizes": "512x512", "type": "image/png"},
+    {"src": "icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable"}
+  ]
+}

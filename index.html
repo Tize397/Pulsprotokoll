@@ -1,0 +1,750 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#ffffff">
+<title>Pulsprotokoll</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<style>
+/*
+VOICE: ruhig, klinisch-präzise, gut ablesbar beim Sport – wie ein Messgerät, nicht wie ein Spielzeug.
+IDEA: ein EKG-/Messprotokoll-Bogen: weißes Papier, schwarze Zahlen, rote Markierungen.
+PICTURE: die große Live-Pulszahl mit schlagendem Herz; in der Auswertung die Kurven wie auf Millimeterpapier.
+COLOUR and TYPE: Weiß, Tinte #111, Signalrot #d3141c als einziger Akzent; Systemschrift mit Tabellenziffern.
+LAYOUT: eine Spalte (Handy), Kopfzeile, Inhalt, untere Navigation; Live-Ansicht bildschirmfüllend.
+*/
+:root{color-scheme:light;--bg:#fff;--ink:#111;--mute:#666;--line:#e5e5e5;--soft:#f4f4f4;--red:#d3141c;--redsoft:#fdecec;
+--z1:#9aa0a6;--z2:#3d85c6;--z3:#2f9e5b;--z4:#e6891e;--z5:#d3141c}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;background:var(--bg);color:var(--ink)}
+body{font:16px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;font-variant-numeric:tabular-nums;overflow-x:clip;
+padding-bottom:calc(76px + env(safe-area-inset-bottom))}
+button,input,select,textarea{font:inherit;color:inherit}
+.wrap{max-width:560px;margin:0 auto;padding:0 16px}
+header{position:sticky;top:0;z-index:5;background:#fffffff2;backdrop-filter:blur(6px);border-bottom:1px solid var(--line);padding-top:env(safe-area-inset-top)}
+header .wrap{display:flex;align-items:center;gap:10px;height:56px}
+header h1{font-size:19px;margin:0;flex:1;display:flex;align-items:center;gap:8px;letter-spacing:-.01em}
+.chip{display:inline-flex;align-items:center;gap:6px;font-size:13px;padding:5px 10px;border-radius:99px;background:var(--soft);white-space:nowrap}
+.dot{width:8px;height:8px;border-radius:50%;background:var(--z1)}
+.dot.on{background:var(--z3)}.dot.err{background:var(--red)}
+h2{font-size:22px;line-height:1.15;margin:22px 0 10px;letter-spacing:-.01em}
+h3{font-size:15px;margin:22px 0 8px;color:var(--mute);font-weight:600}
+p{margin:6px 0}.mute{color:var(--mute)}.small{font-size:13px}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:48px;padding:0 18px;border-radius:12px;border:1px solid var(--line);background:#fff;font-weight:600;cursor:pointer}
+.btn:focus-visible,.seg button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:3px solid #111;outline-offset:2px}
+.btn.primary{background:var(--red);border-color:var(--red);color:#fff}
+.btn.dark{background:#111;border-color:#111;color:#fff}
+.btn.ghost-red{border-color:var(--red);color:var(--red)}
+.btn.block{width:100%}.btn.big{min-height:64px;font-size:20px;border-radius:16px}
+.btn:disabled{opacity:.45;cursor:not-allowed}
+.row{display:flex;gap:10px;flex-wrap:wrap}.row>*{flex:1 1 140px}
+.seg{display:flex;background:var(--soft);border-radius:12px;padding:4px;gap:4px}
+.seg button{flex:1;min-height:44px;border:0;border-radius:9px;background:transparent;font-weight:600;cursor:pointer}
+.seg button[aria-pressed=true]{background:#fff;box-shadow:0 1px 3px #0002}
+.panel{background:var(--soft);border-radius:14px;padding:14px 16px;margin:10px 0}
+.panel.red{background:var(--redsoft)}
+.sensor{display:flex;align-items:center;gap:12px}
+.sensor b{display:block}
+.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.stat{background:var(--soft);border-radius:12px;padding:10px 12px}
+.stat span{display:block;font-size:13px;color:var(--mute)}
+.stat b{font-size:26px;line-height:1.15}.stat small{font-size:14px;color:var(--mute);font-weight:500}
+.fig{position:relative;height:190px;margin:6px 0}.fig.sq{height:auto;aspect-ratio:1/1;max-width:340px}
+.fig canvas{position:absolute;inset:0;width:100%;height:100%}
+.zones{display:grid;gap:6px}
+.zrow{display:grid;grid-template-columns:4.4em minmax(0,1fr) 4.6em;align-items:center;gap:8px;font-size:14px}
+.zbar{height:14px;background:var(--soft);border-radius:4px;overflow:hidden}.zbar i{display:block;height:100%}
+.zrow b{text-align:right;font-weight:600;white-space:nowrap}
+.list{list-style:none;margin:0;padding:0}
+.list li{border-bottom:1px solid var(--line)}
+.list button{all:unset;box-sizing:border-box;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 10px;width:100%;padding:12px 2px;cursor:pointer}
+.list button:focus-visible{outline:3px solid #111}
+.list .t{font-weight:600}.list .m{grid-column:1;color:var(--mute);font-size:14px}.list .r{grid-row:1/3;grid-column:2;align-self:center;text-align:right;font-weight:700;font-size:18px}
+.tag{display:inline-block;font-size:12px;font-weight:700;padding:2px 8px;border-radius:99px;background:#111;color:#fff;margin-right:6px;vertical-align:2px}
+.tag.ruhe{background:var(--z2)}.tag.handball{background:var(--red)}
+label.f{display:block;margin:12px 0}label.f span{display:block;font-size:14px;color:var(--mute);margin-bottom:4px}
+input[type=number],input[type=text],select,textarea{width:100%;min-height:46px;border:1px solid #ccc;border-radius:10px;padding:8px 12px;background:#fff;font-size:16px}
+textarea{min-height:90px;resize:vertical}
+.switch{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:12px 0;min-height:44px}
+.switch input{width:24px;height:24px;accent-color:var(--red)}
+nav.tabs{position:fixed;left:0;right:0;bottom:0;z-index:6;background:#fff;border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom)}
+nav.tabs .wrap{display:flex}
+nav.tabs button{flex:1;min-height:60px;border:0;background:none;font-weight:600;font-size:14px;color:var(--mute);cursor:pointer;border-top:3px solid transparent}
+nav.tabs button[aria-current=page]{color:var(--ink);border-top-color:var(--red)}
+.view{display:none}.view.on{display:block}
+/* Live */
+body.live header,body.live nav.tabs{display:none}
+body.live{padding-bottom:0}
+#v-live{min-height:100svh;padding:calc(10px + env(safe-area-inset-top)) 0 calc(14px + env(safe-area-inset-bottom))}
+.livetop{display:flex;justify-content:space-between;align-items:center;font-size:18px;font-weight:700}
+.rec{color:var(--red);display:inline-flex;align-items:center;gap:6px}
+.rec i{width:10px;height:10px;border-radius:50%;background:var(--red);animation:blink 1.2s infinite}
+.bighr{text-align:center;margin:8px 0 2px}
+.bighr .num{font-size:clamp(96px,34vw,190px);font-weight:750;line-height:.95;letter-spacing:-.04em}
+.bighr .unit{font-size:18px;color:var(--mute);font-weight:600}
+.heart{width:34px;height:34px;fill:var(--red);vertical-align:middle;transform-origin:center}
+.heart.beat{animation:beat .35s ease-out}
+.zpill{display:inline-block;padding:4px 14px;border-radius:99px;color:#fff;font-weight:700;font-size:16px;background:var(--z1)}
+.livestats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:14px 0}
+.livestats div{text-align:center;background:var(--soft);border-radius:12px;padding:8px 4px}
+.livestats span{display:block;font-size:12px;color:var(--mute)}.livestats b{font-size:22px}
+.compact .bighr .num{font-size:clamp(64px,20vw,110px)}
+.livecharts{display:none}.compact .livecharts{display:block}
+.livecharts .fig{height:150px}
+.banner{background:var(--red);color:#fff;border-radius:12px;padding:10px 14px;font-weight:600;margin:8px 0;display:none}
+.banner.on{display:block}
+.livebtns{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:12px}
+.livebtns .stop{grid-column:1/-1}
+/* Sperre */
+#lock{position:fixed;inset:0;z-index:50;background:#fff;display:none;flex-direction:column;align-items:center;justify-content:center;gap:10px;touch-action:none;user-select:none;-webkit-user-select:none}
+#lock.on{display:flex}
+#lock .num{font-size:clamp(110px,40vw,220px);font-weight:750;line-height:1;letter-spacing:-.04em}
+#lock .hold{margin-top:30px;width:min(320px,80vw);min-height:72px;border-radius:18px;border:2px solid #111;display:flex;align-items:center;justify-content:center;font-weight:700;position:relative;overflow:hidden;background:#fff}
+#lock .hold i{position:absolute;left:0;top:0;bottom:0;width:0;background:#111;opacity:.12}
+/* Dialog & Toast */
+#dlg{position:fixed;inset:0;z-index:60;background:#0006;display:none;align-items:flex-end;justify-content:center}
+#dlg.on{display:flex}
+#dlg .box{background:#fff;width:100%;max-width:560px;border-radius:18px 18px 0 0;padding:20px 18px calc(18px + env(safe-area-inset-bottom));max-height:88svh;overflow:auto}
+#dlg h2{margin-top:0}
+.symgrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:10px 0}
+#toast{position:fixed;left:50%;bottom:calc(90px + env(safe-area-inset-bottom));transform:translateX(-50%);z-index:70;background:#111;color:#fff;border-radius:12px;padding:10px 14px;display:none;align-items:center;gap:12px;max-width:92vw;font-size:15px}
+#toast.on{display:flex}#toast button{all:unset;color:#ff9a9a;font-weight:700;cursor:pointer;padding:6px}
+#report{display:none}
+@keyframes blink{50%{opacity:.25}}
+@keyframes beat{0%{transform:scale(1)}30%{transform:scale(1.25)}100%{transform:scale(1)}}
+@media (prefers-reduced-motion:reduce){.rec i,.heart.beat{animation:none}}
+@media print{
+ @page{size:A4;margin:14mm}
+ body{padding:0}body>*:not(#report){display:none!important}
+ #report{display:block;font-size:11pt;color:#000}
+ #report h1{font-size:18pt;margin:0 0 2mm}#report h2{font-size:12pt;margin:6mm 0 2mm}
+ #report table{border-collapse:collapse;width:100%}#report td,#report th{border-bottom:1px solid #ccc;padding:1.5mm 2mm;text-align:left}
+ #report td.n{text-align:right}#report img{width:100%;display:block;margin:2mm 0}
+ #report .two{display:grid;grid-template-columns:1fr 1fr;gap:6mm}
+ #report .foot{margin-top:6mm;font-size:9pt;color:#444;border-top:1px solid #999;padding-top:2mm}
+ #report section{break-inside:avoid}
+}
+</style>
+</head>
+<body>
+<header><div class="wrap">
+ <h1><svg class="heart" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21s-7.5-4.6-9.6-9.2C1 8.7 2.9 5 6.6 5c2.1 0 3.6 1.2 5.4 3.2C13.8 6.2 15.3 5 17.4 5 21.1 5 23 8.7 21.6 11.8 19.5 16.4 12 21 12 21z"/></svg>Pulsprotokoll</h1>
+ <span class="chip" id="hdrChip"><i class="dot" id="hdrDot"></i><span id="hdrTxt">kein Sensor</span></span>
+</div></header>
+
+<main>
+<!-- START -->
+<section class="view on" id="v-start"><div class="wrap">
+ <div class="panel" style="margin-top:16px">
+  <div class="sensor">
+   <i class="dot" id="sDot" style="width:12px;height:12px"></i>
+   <div style="flex:1"><b id="sName">Kein Sensor verbunden</b><span class="small mute" id="sInfo" style="display:block">Polar H6 einschalten (Gurt anfeuchten und anlegen)</span></div>
+  </div>
+  <div class="row" style="margin-top:12px">
+   <button class="btn dark" id="btnConnect">Verbinden</button>
+   <button class="btn" id="btnDemo">Demo-Sensor</button>
+  </div>
+ </div>
+ <h3>Messart</h3>
+ <div class="seg" id="segType" role="group" aria-label="Messart">
+  <button data-v="ruhe" aria-pressed="true">Ruhe</button>
+  <button data-v="training" aria-pressed="false">Training</button>
+  <button data-v="handball" aria-pressed="false">Handball</button>
+ </div>
+ <div id="restOpts">
+  <h3>Ruhemessung: automatisch stoppen nach</h3>
+  <div class="seg" id="segTimer" role="group" aria-label="Ruhe-Timer">
+   <button data-v="0">Aus</button><button data-v="2">2 min</button><button data-v="5">5 min</button><button data-v="10">10 min</button>
+  </div>
+  <p class="small mute">Tipp: morgens nach dem Aufwachen liegend messen, ruhig atmen, nicht sprechen. Die erste Minute wird für die HRV nicht gewertet.</p>
+ </div>
+ <div style="margin:22px 0 8px"><button class="btn primary big block" id="btnStart">▶ Messung starten</button></div>
+ <p class="small mute" id="startHint"></p>
+ <h3>Letzte Messungen</h3>
+ <ul class="list" id="recentList"></ul>
+</div></section>
+
+<!-- LIVE -->
+<section class="view" id="v-live"><div class="wrap" id="liveWrap">
+ <div class="livetop"><span class="rec"><i></i> <span id="lType">Messung</span></span><span id="lTime">00:00</span></div>
+ <div class="banner" id="lBanner">Verbindung verloren – verbinde neu …</div>
+ <div class="bighr">
+  <div><svg class="heart" id="lHeart" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21s-7.5-4.6-9.6-9.2C1 8.7 2.9 5 6.6 5c2.1 0 3.6 1.2 5.4 3.2C13.8 6.2 15.3 5 17.4 5 21.1 5 23 8.7 21.6 11.8 19.5 16.4 12 21 12 21z"/></svg></div>
+  <div class="num" id="lHr">--</div>
+  <div class="unit">Schläge pro Minute</div>
+  <div style="margin-top:8px"><span class="zpill" id="lZone">Zone –</span></div>
+ </div>
+ <div class="livestats">
+  <div><span>Ø Puls</span><b id="lAvg">--</b></div>
+  <div><span>RR</span><b id="lRr">--</b></div>
+  <div><span>Kontakt</span><b id="lContact">–</b></div>
+ </div>
+ <div class="seg" id="segLive" role="group" aria-label="Ansicht">
+  <button data-v="zahlen">Große Zahlen</button><button data-v="kurven">Mit Kurven</button>
+ </div>
+ <div class="livecharts">
+  <h3>Puls – letzte 5 Minuten</h3><div class="fig"><canvas id="cLiveHr"></canvas></div>
+  <h3>RR-Abstände in ms – letzte 150 Schläge</h3><div class="fig"><canvas id="cLiveRr"></canvas></div>
+ </div>
+ <div class="livebtns">
+  <button class="btn ghost-red big" id="btnSym">⚠ Symptom</button>
+  <button class="btn big" id="btnLock">🔒 Sperren</button>
+  <button class="btn dark big stop" id="btnStop">■ Messung beenden</button>
+ </div>
+ <p class="small mute" style="text-align:center;margin-top:10px">Bildschirm bleibt an. Handy während der Messung in Bluetooth-Reichweite lassen.</p>
+</div></section>
+
+<!-- DETAIL -->
+<section class="view" id="v-detail"><div class="wrap" id="detail"></div></section>
+
+<!-- VERLAUF -->
+<section class="view" id="v-history"><div class="wrap">
+ <h2>Verlauf</h2>
+ <div class="seg" id="segFilter" role="group" aria-label="Filter">
+  <button data-v="alle" aria-pressed="true">Alle</button><button data-v="ruhe" aria-pressed="false">Ruhe</button><button data-v="training" aria-pressed="false">Training</button><button data-v="handball" aria-pressed="false">Handball</button>
+ </div>
+ <div id="trend"></div>
+ <ul class="list" id="histList" style="margin-top:10px"></ul>
+</div></section>
+
+<!-- EINSTELLUNGEN -->
+<section class="view" id="v-settings"><div class="wrap">
+ <h2>Einstellungen</h2>
+ <h3>Maximalpuls (für die Pulszonen)</h3>
+ <div class="panel"><b id="maxNow">–</b><div class="small mute" id="maxSrc"></div></div>
+ <label class="f"><span>Eigener Maximalpuls (leer lassen = automatisch)</span><input type="number" id="setMax" inputmode="numeric" min="120" max="230" placeholder="z. B. 192"></label>
+ <label class="f"><span>Alter (für die Schätzung, falls noch nichts gemessen)</span><input type="number" id="setAge" inputmode="numeric" min="10" max="99" placeholder="z. B. 32"></label>
+ <div class="switch"><span>Höchsten gemessenen Puls automatisch übernehmen<br><span class="small mute" id="measInfo"></span></span><input type="checkbox" id="setUseMeas"></div>
+ <button class="btn" id="btnResetMeas">Gemessenen Maximalpuls zurücksetzen</button>
+ <h3>Live-Ansicht beim Start</h3>
+ <div class="seg" id="segLiveDef" role="group" aria-label="Live-Ansicht Standard"><button data-v="zahlen">Große Zahlen</button><button data-v="kurven">Mit Kurven</button></div>
+ <h3>Datensicherung</h3>
+ <p class="small mute">Alle Messungen liegen nur auf diesem Handy. Lege ab und zu eine Sicherung an.</p>
+ <div class="row"><button class="btn" id="btnBackup">Sicherung speichern</button><label class="btn" for="fileImport">Sicherung laden</label></div>
+ <input type="file" id="fileImport" accept=".json,application/json" hidden>
+ <h3>KI-Auswertung</h3>
+ <p class="small">Exportiere eine Messung als CSV und lade die Datei bei einer KI mit Datei-Upload und Code-Ausführung hoch. In jeder Messung gibt es „KI-Anleitung kopieren“ mit einem fertigen Auftrag.</p>
+ <h3>Wichtiger Hinweis</h3>
+ <p class="small">Pulsprotokoll ist kein Medizinprodukt. Der Polar H6 liefert Puls und RR-Abstände, aber kein EKG. Auswertungen und Hinweise ersetzen keine ärztliche Untersuchung. Bei Brustschmerz, Atemnot, Ohnmacht oder starkem Herzrasen: Belastung abbrechen und ärztliche Hilfe holen (Notruf 112).</p>
+ <p class="small mute">Version 1.0.0 · Sensor-Schnittstelle vorbereitet für EKG-Sensoren (Polar H10, Movesense)</p>
+</div></section>
+</main>
+
+<nav class="tabs"><div class="wrap">
+ <button data-go="start" aria-current="page">Messen</button>
+ <button data-go="history">Verlauf</button>
+ <button data-go="settings">Einstellungen</button>
+</div></nav>
+
+<div id="lock" role="dialog" aria-label="Bildschirm gesperrt">
+ <div class="mute" id="lkTime">00:00</div>
+ <div class="num" id="lkHr">--</div>
+ <div class="mute">Schläge pro Minute</div>
+ <div class="hold" id="lkHold"><i id="lkBar"></i><span>Gedrückt halten zum Entsperren</span></div>
+</div>
+<div id="dlg" role="dialog" aria-modal="true"><div class="box" id="dlgBox"></div></div>
+<div id="toast" role="status"><span id="toastTxt"></span><button id="toastBtn"></button></div>
+<div id="report"></div>
+
+<script>
+{
+'use strict';
+const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
+const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+const inFrame=(()=>{try{return window.self!==window.top}catch(e){return true}})();
+const TYPES={ruhe:'Ruhe',training:'Training',handball:'Handball'};
+const SYMPTOMS=['Herzstolpern','Herzrasen','Schwindel','Atemnot','Brustdruck / -schmerz','Starke Erschöpfung','Übelkeit','Sonstiges'];
+const ZCOL=['#c8c8c8','var(--z1)','var(--z2)','var(--z3)','var(--z4)','var(--z5)'];
+const ZHEX=['#c8c8c8','#9aa0a6','#3d85c6','#2f9e5b','#e6891e','#d3141c'];
+const pad=n=>String(n).padStart(2,'0');
+const fmtDur=ms=>{const s=Math.max(0,Math.round(ms/1000)),h=Math.floor(s/3600),m=Math.floor(s%3600/60);return (h?h+':'+pad(m):m)+':'+pad(s%60)};
+const fmtDate=t=>{const d=new Date(t);return pad(d.getDate())+'.'+pad(d.getMonth()+1)+'.'+d.getFullYear()+', '+pad(d.getHours())+':'+pad(d.getMinutes())};
+const clock=t=>{const d=new Date(t);return pad(d.getHours())+':'+pad(d.getMinutes())+':'+pad(d.getSeconds())};
+const median=a=>{if(!a.length)return null;const s=[...a].sort((x,y)=>x-y),m=s.length>>1;return s.length%2?s[m]:(s[m-1]+s[m])/2};
+const mean=a=>a.length?a.reduce((x,y)=>x+y,0)/a.length:null;
+const r1=v=>v==null?'–':(Math.round(v*10)/10).toLocaleString('de-DE');
+const r0=v=>v==null?'–':String(Math.round(v));
+
+/* ---------- Speicher (IndexedDB mit Ersatz im Arbeitsspeicher) ---------- */
+const DB={db:null,mem:{sessions:new Map(),kv:new Map()},
+ open(){return new Promise(res=>{try{const q=indexedDB.open('pulsprotokoll',1);
+  q.onupgradeneeded=()=>{const d=q.result;d.createObjectStore('sessions',{keyPath:'id'});d.createObjectStore('kv')};
+  q.onsuccess=()=>{this.db=q.result;res()};q.onerror=()=>res()}catch(e){res()}})},
+ tx(store,mode,fn){return new Promise((res,rej)=>{try{const t=this.db.transaction(store,mode),s=t.objectStore(store),r=fn(s);t.oncomplete=()=>res(r&&r.result);t.onerror=()=>rej(t.error)}catch(e){rej(e)}})},
+ async put(store,val,key){if(!this.db){store==='kv'?this.mem.kv.set(key,val):this.mem.sessions.set(val.id,val);return}
+  try{await this.tx(store,'readwrite',s=>key!==undefined?s.put(val,key):s.put(val))}catch(e){toast('Speichern fehlgeschlagen – Speicher voll?')}},
+ async get(store,key){if(!this.db)return(store==='kv'?this.mem.kv:this.mem.sessions).get(key);try{return await this.tx(store,'readonly',s=>s.get(key))}catch(e){return undefined}},
+ async all(){if(!this.db)return[...this.mem.sessions.values()];try{return await this.tx('sessions','readonly',s=>s.getAll())||[]}catch(e){return[]}},
+ async del(store,key){if(!this.db){(store==='kv'?this.mem.kv:this.mem.sessions).delete(key);return}try{await this.tx(store,'readwrite',s=>s.delete(key))}catch(e){}}
+};
+
+/* ---------- Einstellungen ---------- */
+let S={age:null,maxHrManual:null,maxHrMeasured:null,useMeasured:true,liveMode:'zahlen',restTimer:5,type:'ruhe'};
+const saveS=()=>DB.put('kv',S,'settings');
+function maxHrInfo(){
+ if(S.maxHrManual)return{v:S.maxHrManual,src:'eigene Eingabe'};
+ if(S.useMeasured&&S.maxHrMeasured)return{v:S.maxHrMeasured,src:'höchster gemessener Wert (Training/Handball)'};
+ if(S.age)return{v:Math.round(208-0.7*S.age),src:'geschätzt aus dem Alter (208 − 0,7 × Alter)'};
+ return{v:190,src:'Standardwert – bitte Alter oder eigenen Wert eintragen'};
+}
+const zoneOf=(hr,max)=>{const p=hr/max;return p<.5?0:p<.6?1:p<.7?2:p<.8?3:p<.9?4:5};
+
+/* ---------- Sensoren ----------
+   Gemeinsame Schnittstelle: connect(), disconnect(), onData({hr,contact,rrs}), onState(state).
+   Ein späterer EKG-Sensor (H10/Movesense) liefert zusätzlich onEcg(samples) und kind:'ecg'. */
+function parseHrm(dv){
+ const f=dv.getUint8(0);let i=1;const hr16=f&1;const hr=hr16?dv.getUint16(1,true):dv.getUint8(1);i+=hr16?2:1;
+ const contact=(f&4)?!!(f&2):null; if(f&8)i+=2; const rrs=[];
+ if(f&16)for(;i+1<dv.byteLength;i+=2)rrs.push(Math.round(dv.getUint16(i,true)/1024*1000));
+ return{hr,contact,rrs};
+}
+class BleSensor{
+ constructor(cb){this.cb=cb;this.kind='hr-rr';this.want=false;this.name='Sensor';this.battery=null}
+ async connect(){
+  if(!navigator.bluetooth)throw Object.assign(new Error('Dieses Gerät/dieser Browser unterstützt kein Web Bluetooth. Bitte Chrome auf Android verwenden.'),{user:true});
+  let dev=null;
+  if(navigator.bluetooth.getDevices){try{const ds=await navigator.bluetooth.getDevices();dev=ds.find(d=>d.name&&d.name===S.lastDevice)||null}catch(e){}}
+  if(dev){try{this.device=dev;await this._link(8000)}catch(e){dev=null}}
+  if(!dev){this.device=await navigator.bluetooth.requestDevice({filters:[{services:['heart_rate']}],optionalServices:['battery_service']});await this._link(15000)}
+  this.name=this.device.name||'Brustgurt';S.lastDevice=this.device.name;saveS();
+  if(!this._listening){this.device.addEventListener('gattserverdisconnected',()=>this._lost());this._listening=true}
+  this.want=true;
+ }
+ async _link(timeout){
+  const go=(async()=>{const srv=await this.device.gatt.connect();const svc=await srv.getPrimaryService('heart_rate');
+   const ch=await svc.getCharacteristic('heart_rate_measurement');if(!this._h)this._h=e=>{if(R.sensor===this)this.cb.data(parseHrm(e.target.value))};
+   if(this.ch)this.ch.removeEventListener('characteristicvaluechanged',this._h);ch.removeEventListener('characteristicvaluechanged',this._h);ch.addEventListener('characteristicvaluechanged',this._h);this.ch=ch;
+   await ch.startNotifications();
+   try{const b=await srv.getPrimaryService('battery_service');const c=await b.getCharacteristic('battery_level');this.battery=(await c.readValue()).getUint8(0)}catch(e){}
+  })();
+  await Promise.race([go,sleep(timeout).then(()=>{throw new Error('Zeitüberschreitung beim Verbinden')})]);
+  if(R.sensor===this)this.cb.state('connected');
+ }
+ async _lost(){if(!this.want||R.sensor!==this)return;this.cb.state('lost');let d=1000;while(this.want&&!(this.device.gatt&&this.device.gatt.connected)){try{await this._link(10000);return}catch(e){await sleep(d);d=Math.min(d*2,10000)}}}
+ disconnect(){this.want=false;try{this.device.gatt.disconnect()}catch(e){}this.cb.state('off')}
+}
+class DemoSensor{
+ constructor(cb){this.cb=cb;this.kind='hr-rr';this.name='Demo-Sensor';this.demo=true;this.battery=null}
+ async connect(){this.hr=62;this.carry=0;this.beat=0;this.t=0;this.pend=false;this.iv=setInterval(()=>this.tick(),1000);this.cb.state('connected')}
+ target(t){const ty=R.session?R.session.type:'ruhe';
+  if(ty==='ruhe')return 58+3*Math.sin(t/37);
+  if(ty==='training'){if(t<300)return 95+t/10;const c=(t-300)%360;return c<240?168+5*Math.sin(t/20):122}
+  const s=Math.sin(t/23)+Math.sin(t/7.3)*.6;return 142+(s>1.1?36:s>.5?18:0)+4*Math.sin(t/3)}
+ tick(){this.t++;const ty=R.session?R.session.type:'ruhe';this.hr+=(this.target(this.t)-this.hr)*.18;const rrs=[];
+  while(this.carry<1000){let rr=60000/this.hr*(1+(ty==='ruhe'?.05:.012)*Math.sin(this.beat/2.2)+(Math.random()-.5)*(ty==='ruhe'?.04:.02));
+   if(this.pend){rr*=1.3;this.pend=false}else if(Math.random()<.004){rr*=.7;this.pend=true}
+   rr=Math.round(rr);rrs.push(rr);this.carry+=rr;this.beat++}
+  this.carry-=1000;
+  const cut=ty!=='ruhe'&&this.t%300>296;
+  this.cb.data({hr:Math.round(this.hr),contact:!cut,rrs:cut?[]:rrs});
+ }
+ disconnect(){clearInterval(this.iv);this.cb.state('off')}
+}
+
+/* ---------- Aufnahme ---------- */
+const R={sensor:null,session:null,state:'off',lastBeatT:null,tick:null,autosave:null,wake:null,lastHr:null,sum:0,cnt:0,dirty:false};
+const sensorCb={data:onData,state:onState};
+function onState(st){R.state=st;
+ if(R.session){const g=R.session.gaps,last=g[g.length-1];
+  if(st==='lost'&&(!last||last.t1!=null))g.push({t0:Date.now()-R.session.start,t1:null});
+  if(st==='connected'&&last&&last.t1==null)last.t1=Date.now()-R.session.start;
+  $('#lBanner').classList.toggle('on',st==='lost')}
+ if(st==='lost'&&navigator.vibrate)try{navigator.vibrate([300,100,300])}catch(e){}
+ renderSensor();
+}
+function onData(d){
+ R.lastHr=d.hr;R.lastContact=d.contact;
+ const s=R.session;
+ if(s){const now=Date.now(),t=now-s.start;
+  s.hr.push({t,hr:d.hr,c:d.contact===false?0:1});
+  if(d.contact!==false&&d.hr>25){R.sum+=d.hr;R.cnt++}
+  const tot=d.rrs.reduce((a,b)=>a+b,0);let bt=t-tot;
+  if(R.lastBeatT!=null&&Math.abs(bt-R.lastBeatT)<1500)bt=R.lastBeatT;
+  for(const rr of d.rrs){bt+=rr;s.beats.push({t:Math.round(bt),rr});}
+  if(d.rrs.length)R.lastBeatT=bt;
+  R.dirty=true;
+ }
+ liveUpdate(d);
+}
+async function wakeOn(){try{if('wakeLock'in navigator){R.wake=await navigator.wakeLock.request('screen')}}catch(e){R.wake=null}}
+document.addEventListener('visibilitychange',()=>{if(!R.session)return;if(document.visibilityState==='visible')wakeOn();else DB.put('kv',R.session,'current')});
+
+async function connectReal(){
+ if(R.sensor){R.sensor.disconnect();R.sensor=null}
+ const s=new BleSensor(sensorCb);R.sensor=s;
+ try{$('#sInfo').textContent='Verbinde …';await s.connect();toast('Verbunden mit '+s.name)}
+ catch(e){
+  if(e&&e.name==='NotFoundError'){toast('Kein Sensor ausgewählt');}
+  else if(e&&(e.name==='SecurityError'||/permissions policy|disallowed/i.test(e.message||''))){info('Bluetooth gesperrt','In der Vorschau innerhalb von Claude erlaubt der Browser kein Bluetooth. Öffne die App über deine GitHub-Seite in Chrome (am besten als App installiert). Zum Ausprobieren kannst du hier den Demo-Sensor nutzen.')}
+  else info('Verbindung fehlgeschlagen',((e&&e.message)||'Unbekannter Fehler.')+(e&&e.user?'':' – Ist der Gurt angefeuchtet und angelegt? Der H6 sendet nur mit Hautkontakt. Ist er evtl. noch mit der Uhr oder einer anderen App verbunden?'));
+  if(R.sensor===s){R.sensor=null;R.state='off'}renderSensor();
+ }
+}
+async function connectDemo(){if(R.sensor)R.sensor.disconnect();R.sensor=new DemoSensor(sensorCb);await R.sensor.connect();toast('Demo-Sensor aktiv (simulierte Werte)')}
+
+async function startSession(){
+ if(!R.sensor||R.state!=='connected'){info('Kein Sensor','Bitte zuerst den Polar H6 verbinden (oder zum Ausprobieren den Demo-Sensor).');return}
+ R.session={id:'m'+Date.now(),v:1,type:S.type,start:Date.now(),end:null,sensor:{name:R.sensor.name,kind:R.sensor.kind,demo:!!R.sensor.demo},
+  beats:[],hr:[],markers:[],gaps:[],note:'',restTimer:S.type==='ruhe'?S.restTimer:0};
+ R.lastBeatT=null;R.sum=0;R.cnt=0;
+ $('#lType').textContent=TYPES[S.type]+(R.sensor.demo?' · Demo':'');
+ setLiveMode(S.liveMode);show('live');document.body.classList.add('live');
+ await wakeOn();
+ R.tick=setInterval(liveTick,1000);
+ R.autosave=setInterval(()=>{if(R.dirty){R.dirty=false;DB.put('kv',R.session,'current')}},10000);
+ liveTick();
+}
+async function stopSession(){
+ const s=R.session;if(!s)return;
+ s.end=Date.now();clearInterval(R.tick);clearInterval(R.autosave);
+ try{R.wake&&R.wake.release()}catch(e){}R.wake=null;
+ const gl=s.gaps[s.gaps.length-1];if(gl&&gl.t1==null)gl.t1=s.end-s.start;
+ R.session=null;document.body.classList.remove('live');unlock();
+ await finishSession(s);
+}
+async function finishSession(s){
+ s.summary=analyze(s);
+ let msg='';
+ if(s.type!=='ruhe'&&s.summary.hrMax&&!s.sensor.demo&&s.summary.hrMax>(S.maxHrMeasured||0)&&s.summary.artPct<20){S.maxHrMeasured=Math.round(s.summary.hrMax);saveS();if(S.useMeasured&&!S.maxHrManual)msg='Neuer höchster Puls ('+S.maxHrMeasured+') als Maximalpuls übernommen.'}
+ await DB.put('sessions',s);await DB.del('kv','current');
+ await openDetail(s.id);if(msg)toast(msg);
+}
+
+/* ---------- Auswertung ---------- */
+function analyze(s){
+ const end=s.end||Date.now(),dur=end-s.start,B=s.beats,n=B.length,fl=new Uint8Array(n),med=new Float64Array(n);
+ // Kontaktverlust: Schläge in Phasen ohne Hautkontakt als Störung markieren
+ let j=0;const H=s.hr;
+ for(let i=0;i<n;i++){const r=B[i].rr;if(r<250||r>2000)fl[i]=1;while(j+1<H.length&&H[j+1].t<=B[i].t)j++;if(H[j]&&H[j].c===0)fl[i]=1}
+ for(let i=0;i<n;i++){const w=[];for(let k=Math.max(0,i-5);k<=Math.min(n-1,i+5);k++)if(k!==i&&fl[k]!==1)w.push(B[k].rr);med[i]=median(w)||0;
+  if(!fl[i]&&med[i]&&Math.abs(B[i].rr-med[i])/med[i]>.2)fl[i]=2}
+ const ext=[];
+ for(let i=0;i<n-1;i++)if(fl[i]===2&&B[i].rr<.8*med[i]&&B[i+1].rr>1.1*med[i]){ext.push(B[i].t);i++}
+ const bad=fl.reduce((a,v)=>a+(v===1),0),dev=fl.reduce((a,v)=>a+(v===2),0);
+ // HRV
+ const t0=s.type==='ruhe'&&dur>=180000?60000:0;const nn=[],d=[];
+ for(let i=0;i<n;i++){if(B[i].t<t0||fl[i])continue;nn.push(B[i].rr);
+  if(i>0&&!fl[i-1]&&B[i-1].t>=t0&&B[i].t-B[i-1].t<B[i].rr+1500)d.push(B[i].rr-B[i-1].rr)}
+ const mNN=mean(nn);
+ const rmssd=d.length>=20?Math.sqrt(mean(d.map(x=>x*x))):null;
+ const sdnn=nn.length>=20?Math.sqrt(mean(nn.map(x=>(x-mNN)**2))):null;
+ const pnn50=d.length>=20?d.filter(x=>Math.abs(x)>50).length/d.length*100:null;
+ // Puls (geglättet, ohne Kontaktverlust)
+ const hs=H.filter(h=>h.c!==0&&h.hr>=30);const sm=hs.map((h,i)=>({t:h.t,hr:median(hs.slice(Math.max(0,i-2),i+3).map(x=>x.hr))}));
+ const vals=sm.map(x=>x.hr);
+ const restVals=sm.filter(x=>x.t>=t0).map(x=>x.hr);
+ const mx=maxHrInfo().v;const zt=[0,0,0,0,0,0];
+ for(let i=0;i<sm.length;i++){const dt=i+1<sm.length?Math.min(sm[i+1].t-sm[i].t,5000):1000;zt[zoneOf(sm[i].hr,mx)]+=dt}
+ const artPct=n?(bad+dev)/n*100:0,devPct=n?dev/n*100:0;
+ let rhythm;
+ if(n<30)rhythm={lvl:'none',txt:'Zu wenige Herzschläge für eine Rhythmus-Einschätzung.'};
+ else if(bad/n>.2)rhythm={lvl:'warn',txt:'Signalqualität zu schlecht für eine Rhythmus-Einschätzung ('+r0(bad/n*100)+' % Störungen). Gurt anfeuchten und etwas enger stellen.'};
+ else if(!ext.length&&devPct<1)rhythm={lvl:'ok',txt:'Keine auffälligen Schläge erkannt. Der Rhythmus wirkt gleichmäßig.'};
+ else rhythm={lvl:'info',txt:(ext.length?ext.length+' mögliche Extraschläge (kurz-lang-Muster) und ':'')+dev+' abweichende Schläge erkannt ('+r1(devPct)+' %). Sie sind im RR-Verlauf und in der Punktwolke rot markiert. Vereinzelte Extraschläge sind auch bei Gesunden häufig; bei Bewegung können es auch Messstörungen sein. Bei Häufung oder Beschwerden ärztlich abklären lassen.'};
+ const gapMs=s.gaps.reduce((a,g)=>a+((g.t1??dur)-g.t0),0);
+ return{v:1,dur,beats:n,bad,dev,flags:Array.from(fl),ext,artPct,devPct,gapMs,
+  hrAvg:mean(vals),hrMin:vals.length?Math.min(...vals):null,hrMax:vals.length?Math.max(...vals):null,hrRest:s.type==='ruhe'?mean(restVals):null,
+  rmssd,sdnn,pnn50,meanNN:mNN,hrvFrom:t0,zones:zt,maxHr:mx,rhythm};
+}
+
+/* ---------- Diagramme ---------- */
+function cv(c,W0,H0){const dpr=W0?2:(window.devicePixelRatio||1);const r=c.getBoundingClientRect();const W=W0||Math.max(50,r.width),H=H0||Math.max(50,r.height);
+ c.width=Math.round(W*dpr);c.height=Math.round(H*dpr);const g=c.getContext('2d');g.setTransform(dpr,0,0,dpr,0,0);g.fillStyle='#fff';g.fillRect(0,0,W,H);g.font='12px system-ui,sans-serif';return{g,W,H}}
+function niceRange(lo,hi,step){return[Math.floor(lo/step)*step,Math.ceil(hi/step)*step]}
+function timeTicks(t0,t1,W){const mx=W<360?4:6,span=t1-t0;const st=[15e3,30e3,6e4,12e4,3e5,6e5,9e5,18e5,36e5,72e5].find(x=>span/x<=mx)||144e5;
+ const out=[];for(let t=Math.ceil(t0/st)*st;t<=t1;t+=st)out.push(t);return{ticks:out,lab:x=>st<6e4?fmtDur(x):Math.round(x/6e4)+' min'}}
+function axes(g,W,H,L,B,xr,yr,yStep,xt,yFmt){
+ g.strokeStyle='#eee';g.fillStyle='#777';g.lineWidth=1;g.textAlign='right';g.textBaseline='middle';
+ for(let y=yr[0];y<=yr[1]+1e-9;y+=yStep){const py=H-B-(y-yr[0])/(yr[1]-yr[0])*(H-B-8);g.beginPath();g.moveTo(L,py);g.lineTo(W-4,py);g.stroke();g.fillText(yFmt?yFmt(y):y,L-6,py)}
+ g.textBaseline='top';if(!xt)return;
+ for(const x of xt.ticks){const px=L+(x-xr[0])/(xr[1]-xr[0]||1)*(W-L-4),t=xt.lab(x);const w=g.measureText(t).width;
+  g.textAlign='left';g.fillText(t,Math.min(W-w-2,Math.max(L-4,px-w/2)),H-B+5)}
+}
+function drawHr(c,samples,o){
+ const {g,W,H}=cv(c,o.W,o.H);const L=34,B=20;
+ const xs=[o.t0,Math.max(o.t1,o.t0+60000)];
+ const hv=samples.map(s=>s.hr);if(!hv.length){g.fillStyle='#999';g.textAlign='center';g.fillText('Noch keine Daten',W/2,H/2);return}
+ const yr=niceRange(Math.min(...hv)-8,Math.max(...hv)+8,10);const ys=yr[1]-yr[0]>60?20:10;
+ const X=t=>L+(t-xs[0])/(xs[1]-xs[0])*(W-L-4),Y=v=>H-B-(v-yr[0])/(yr[1]-yr[0])*(H-B-8);
+ if(o.maxHr){const lim=[.5,.6,.7,.8,.9,1.2];for(let z=1;z<=5;z++){const a=Math.max(o.maxHr*lim[z-1],yr[0]),b=Math.min(o.maxHr*lim[z],yr[1]);if(b>a){g.fillStyle=ZHEX[z]+'1c';g.fillRect(L,Y(b),W-L-4,Y(a)-Y(b))}}}
+ axes(g,W,H,L,B,xs,yr,ys,timeTicks(xs[0],xs[1],W));
+ (o.gaps||[]).forEach(gp=>{g.fillStyle='#0000000d';g.fillRect(X(gp.t0),8,Math.max(2,X(gp.t1??xs[1])-X(gp.t0)),H-B-8)});
+ g.strokeStyle='#111';g.lineWidth=1.6;g.lineJoin='round';g.beginPath();let prev=null;
+ for(const s of samples){if(s.t<xs[0])continue;const px=X(s.t),py=Y(s.hr);if(!prev||s.t-prev>5000)g.moveTo(px,py);else g.lineTo(px,py);prev=s.t}g.stroke();
+ (o.markers||[]).forEach(m=>{const px=X(m.t);g.strokeStyle='#d3141c';g.setLineDash([4,3]);g.beginPath();g.moveTo(px,8);g.lineTo(px,H-B);g.stroke();g.setLineDash([]);
+  g.fillStyle='#d3141c';g.beginPath();g.moveTo(px-5,8);g.lineTo(px+5,8);g.lineTo(px,15);g.fill()});
+}
+function drawRr(c,beats,flags,o){
+ const {g,W,H}=cv(c,o.W,o.H);const L=40,B=20;
+ if(beats.length<2){g.fillStyle='#999';g.textAlign='center';g.fillText('Noch keine RR-Daten',W/2,H/2);return}
+ const ok=beats.filter((b,i)=>!flags||flags[i]!==1).map(b=>b.rr).sort((a,b)=>a-b);
+ const lo=ok[Math.floor(ok.length*.02)]||300,hi=ok[Math.floor(ok.length*.98)]||1200;const yr=niceRange(lo-60,hi+60,100);
+ const byIdx=!!o.byIndex;const xs=byIdx?[0,beats.length-1]:[o.t0,Math.max(o.t1,o.t0+60000)];
+ axes(g,W,H,L,B,xs,yr,yr[1]-yr[0]>400?200:100,byIdx?null:timeTicks(xs[0],xs[1],W));
+ const X=v=>L+(v-xs[0])/(xs[1]-xs[0]||1)*(W-L-4),Y=v=>H-B-(Math.min(Math.max(v,yr[0]),yr[1])-yr[0])/(yr[1]-yr[0])*(H-B-8);
+ beats.forEach((b,i)=>{const f=flags?flags[i]:0;const px=X(byIdx?i:b.t),py=Y(b.rr);
+  if(f===1){g.strokeStyle='#bbb';g.lineWidth=1;g.beginPath();g.moveTo(px-2,py-2);g.lineTo(px+2,py+2);g.moveTo(px+2,py-2);g.lineTo(px-2,py+2);g.stroke()}
+  else{g.fillStyle=f===2?'#d3141c':'#111a';const r=f===2?2.6:1.6;g.beginPath();g.arc(px,py,r,0,7);g.fill()}});
+}
+function drawPoincare(c,beats,flags,o){
+ const {g,W,H}=cv(c,o.W,o.H);const P=36;
+ const pts=[];for(let i=0;i+1<beats.length;i++){if(flags[i]===1||flags[i+1]===1)continue;if(beats[i+1].t-beats[i].t>beats[i+1].rr+1500)continue;pts.push([beats[i].rr,beats[i+1].rr,flags[i]===2||flags[i+1]===2])}
+ if(pts.length<10){g.fillStyle='#999';g.textAlign='center';g.fillText('Zu wenige Daten',W/2,H/2);return}
+ const all=pts.flatMap(p=>[p[0],p[1]]).sort((a,b)=>a-b);const r=niceRange(all[Math.floor(all.length*.01)]-50,all[Math.floor(all.length*.99)]+50,100);
+ const S2=Math.min(W,H)-P-6,X=v=>P+(v-r[0])/(r[1]-r[0])*S2,Y=v=>6+S2-(v-r[0])/(r[1]-r[0])*S2;
+ g.strokeStyle='#eee';g.fillStyle='#777';g.textAlign='right';g.textBaseline='middle';
+ for(let v=r[0];v<=r[1];v+=r[1]-r[0]>500?200:100){g.beginPath();g.moveTo(P,Y(v));g.lineTo(P+S2,Y(v));g.moveTo(X(v),6);g.lineTo(X(v),6+S2);g.stroke();g.fillText(v,P-4,Y(v))}
+ g.strokeStyle='#ccc';g.setLineDash([4,4]);g.beginPath();g.moveTo(X(r[0]),Y(r[0]));g.lineTo(X(r[1]),Y(r[1]));g.stroke();g.setLineDash([]);
+ pts.forEach(p=>{g.fillStyle=p[2]?'#d3141c':'#1117';g.beginPath();g.arc(X(p[0]),Y(p[1]),p[2]?2.6:1.6,0,7);g.fill()});
+ g.fillStyle='#777';g.textAlign='left';g.textBaseline='bottom';g.fillText('RR(n) → , RR(n+1) ↑  in ms',P,Math.min(W,H));
+}
+function drawSpark(c,pts,o){const {g,W,H}=cv(c);const L=34,B=20;if(pts.length<2)return;
+ const v=pts.map(p=>p.v);const yr=niceRange(Math.min(...v)-2,Math.max(...v)+2,o.step);const xs=[0,pts.length-1];
+ const n=pts.length-1,ti=[...new Set([0,Math.round(n/2),n])];axes(g,W,H,L,B,xs,yr,(yr[1]-yr[0])/2,{ticks:ti,lab:x=>new Date(pts[x].t).toLocaleDateString('de-DE',{day:'2-digit',month:'2-digit'})});
+ const X=i=>L+i/(xs[1]||1)*(W-L-4),Y=y=>H-B-(y-yr[0])/(yr[1]-yr[0])*(H-B-8);
+ g.strokeStyle=o.color;g.lineWidth=2;g.beginPath();pts.forEach((p,i)=>i?g.lineTo(X(i),Y(p.v)):g.moveTo(X(i),Y(p.v)));g.stroke();
+ g.fillStyle=o.color;pts.forEach((p,i)=>{g.beginPath();g.arc(X(i),Y(p.v),3,0,7);g.fill()})}
+
+/* ---------- Live-Anzeige ---------- */
+let lastDraw=0;
+function liveUpdate(d){
+ const on=d.contact!==false;
+ if(!R.session){renderSensor();return}
+ const mx=maxHrInfo().v,z=zoneOf(d.hr,mx);
+ $('#lHr').textContent=on?d.hr:'--';$('#lkHr').textContent=on?d.hr:'--';
+ const zp=$('#lZone');zp.textContent=z?'Zone '+z+' · '+Math.round(d.hr/mx*100)+' %':'unter Zone 1';zp.style.background=ZCOL[z];
+ $('#lAvg').textContent=R.cnt?Math.round(R.sum/R.cnt):'--';
+ if(d.rrs.length)$('#lRr').textContent=d.rrs[d.rrs.length-1];
+ $('#lContact').textContent=d.contact==null?'–':on?'✓':'✗';$('#lContact').style.color=on?'':'#d3141c';
+ const h=$('#lHeart');h.classList.remove('beat');void h.offsetWidth;h.classList.add('beat');
+}
+function liveTick(){
+ const s=R.session;if(!s)return;const el=Date.now()-s.start;
+ $('#lTime').textContent=fmtDur(el);$('#lkTime').textContent=fmtDur(el);
+ if(s.restTimer&&el>=s.restTimer*60000){if(navigator.vibrate)try{navigator.vibrate(400)}catch(e){}stopSession();return}
+ if(document.body.classList.contains('live')&&$('#liveWrap').classList.contains('compact')&&!$('#lock').classList.contains('on')){
+  const t1=el,t0=Math.max(0,t1-300000);
+  drawHr($('#cLiveHr'),s.hr.filter(h=>h.t>=t0&&h.c!==0),{t0,t1,maxHr:maxHrInfo().v,markers:s.markers.filter(m=>m.t>=t0),gaps:s.gaps,clock:false});
+  drawRr($('#cLiveRr'),s.beats.slice(-150),null,{byIndex:true});
+ }
+}
+function setLiveMode(m){$('#liveWrap').classList.toggle('compact',m==='kurven');$$('#segLive button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.v===m));if(R.session)liveTick()}
+
+/* Sperre: gedrückt halten zum Entsperren */
+let holdT=null,holdStart=0;
+function lock(){$('#lock').classList.add('on')}
+function unlock(){$('#lock').classList.remove('on');$('#lkBar').style.width='0'}
+function holdLoop(){const p=Math.min(1,(performance.now()-holdStart)/1200);$('#lkBar').style.width=p*100+'%';if(p>=1){holdT=null;unlock();return}holdT=requestAnimationFrame(holdLoop)}
+$('#lkHold').addEventListener('pointerdown',e=>{e.preventDefault();holdStart=performance.now();holdT=requestAnimationFrame(holdLoop)});
+['pointerup','pointercancel','pointerleave'].forEach(ev=>$('#lkHold').addEventListener(ev,()=>{if(holdT)cancelAnimationFrame(holdT);holdT=null;$('#lkBar').style.width='0'}));
+$('#lock').addEventListener('contextmenu',e=>e.preventDefault());
+
+/* ---------- Dialoge ---------- */
+function dialog(html,binds){const b=$('#dlgBox');b.innerHTML=html;$('#dlg').classList.add('on');
+ return new Promise(res=>{b.querySelectorAll('[data-r]').forEach(el=>el.addEventListener('click',()=>{$('#dlg').classList.remove('on');res(el.dataset.r)}));binds&&binds(b,res)})}
+function info(t,txt){return dialog('<h2>'+esc(t)+'</h2><p>'+esc(txt)+'</p><div style="margin-top:16px"><button class="btn dark block" data-r="ok">OK</button></div>')}
+function confirmDlg(t,txt,yes){return dialog('<h2>'+esc(t)+'</h2><p>'+esc(txt)+'</p><div class="row" style="margin-top:16px"><button class="btn" data-r="no">Abbrechen</button><button class="btn primary" data-r="yes">'+esc(yes)+'</button></div>').then(r=>r==='yes')}
+$('#dlg').addEventListener('click',e=>{if(e.target.id==='dlg'&&!$('#dlgBox [data-sticky]'))$('#dlg').classList.remove('on')});
+let toastT=null;
+function toast(txt,act,fn){$('#toastTxt').textContent=txt;const b=$('#toastBtn');b.textContent=act||'';b.style.display=act?'':'none';b.onclick=()=>{fn&&fn();$('#toast').classList.remove('on')};
+ $('#toast').classList.add('on');clearTimeout(toastT);toastT=setTimeout(()=>$('#toast').classList.remove('on'),act?6000:3200)}
+
+function symptomDialog(){
+ const s=R.session;if(!s)return;const t=Date.now()-s.start;
+ dialog('<h2>Symptom markieren</h2><p class="small mute">Zeitpunkt: '+fmtDur(t)+' nach Start ('+clock(s.start+t)+')</p><div class="symgrid">'+
+  SYMPTOMS.map((x,i)=>'<button class="btn" data-s="'+i+'">'+esc(x)+'</button>').join('')+'</div><button class="btn block" data-r="x">Abbrechen</button>',(b,res)=>{
+  b.querySelectorAll('[data-s]').forEach(el=>el.addEventListener('click',()=>{const kind=SYMPTOMS[+el.dataset.s];const m={t,kind};s.markers.push(m);R.dirty=true;$('#dlg').classList.remove('on');res('ok');
+   if(/Brust|Atemnot/.test(kind))info('Bitte ernst nehmen','Bei Brustdruck oder Atemnot: Belastung sofort beenden und hinsetzen. Bei starken oder anhaltenden Beschwerden, Ohnmacht oder Herzrasen in Ruhe den Notruf 112 wählen. Die Markierung ist gespeichert.');
+   else toast(kind+' markiert ('+fmtDur(t)+')','Rückgängig',()=>{const i=s.markers.indexOf(m);if(i>=0)s.markers.splice(i,1)})}))});
+}
+
+/* ---------- Export ---------- */
+let DL=null;
+if(window.claude&&typeof window.claude.use==='function'){window.claude.use('downloads').then(d=>{DL=d}).catch(()=>{})}
+async function saveFile(name,text,mime){
+ if(DL){try{await DL.save({filename:name,data:text});toast('Datei gespeichert');}catch(e){toast('Speichern abgebrochen')}return}
+ if(inFrame){return dialog('<h2>Download in der Vorschau gesperrt</h2><p>In der Claude-Vorschau sind Downloads blockiert. In der installierten App wird die Datei direkt im Download-Ordner gespeichert. Du kannst den Inhalt hier kopieren:</p><div class="row" style="margin-top:14px"><button class="btn" data-r="x">Schließen</button><button class="btn dark" id="cpy">Inhalt kopieren</button></div>',b=>{b.querySelector('#cpy').onclick=async()=>{try{await navigator.clipboard.writeText(text);toast('Kopiert')}catch(e){toast('Kopieren nicht erlaubt')}}})}
+ const blob=new Blob([text],{type:mime});const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;document.body.appendChild(a);a.click();
+ setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},2000);toast('Gespeichert im Download-Ordner: '+name);
+}
+const fname=(s,ext)=>{const d=new Date(s.start);return 'pulsprotokoll_'+d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate())+'_'+pad(d.getHours())+pad(d.getMinutes())+'_'+s.type+'.'+ext};
+function csvOf(s){
+ const a=s.summary||analyze(s),q=v=>{const x=String(v??'');return /[;"\n]/.test(x)?'"'+x.replace(/"/g,'""')+'"':x};
+ const L=['# Pulsprotokoll – Messdaten (Format v1)','# Messart;'+TYPES[s.type],'# Start;'+fmtDate(s.start).replace(',','')+':'+pad(new Date(s.start).getSeconds()),'# Dauer_s;'+Math.round(a.dur/1000),
+  '# Sensor;'+q(s.sensor.name+(s.sensor.demo?' (DEMO – simulierte Werte)':'')+' – Brustgurt, Puls und RR-Abstände, kein EKG'),
+  '# Maximalpuls_bpm;'+a.maxHr+';'+q(maxHrInfo().src),
+  '# Puls_Durchschnitt_bpm;'+r0(a.hrAvg),'# Puls_Minimum_bpm;'+r0(a.hrMin),'# Puls_Maximum_bpm;'+r0(a.hrMax),(a.hrRest!=null?'# Ruhepuls_bpm;'+r0(a.hrRest):'# Ruhepuls_bpm;'),
+  '# RMSSD_ms;'+r0(a.rmssd),'# SDNN_ms;'+r0(a.sdnn),'# pNN50_%;'+(a.pnn50==null?'':a.pnn50.toFixed(1)),'# HRV_ab_s;'+Math.round(a.hrvFrom/1000),
+  '# Herzschlaege;'+a.beats,'# Stoerungen;'+a.bad,'# Abweichende_Schlaege;'+a.dev,'# Moegliche_Extraschlaege;'+a.ext.length,'# Verbindungsluecken_s;'+Math.round(a.gapMs/1000),
+  '# Zonen_s_unterZ1_Z1_Z2_Z3_Z4_Z5;'+a.zones.map(z=>Math.round(z/1000)).join(';'),
+  '# Notiz;'+q(s.note||''),'# Hinweis;Kein Medizinprodukt. rr_status: ok / stoerung (ausserhalb 250–2000 ms oder kein Hautkontakt) / abweichend (>20 % vom lokalen Median)',
+  'zeit_ms;uhrzeit;puls_bpm;rr_ms;rr_status;kontakt;ereignis'];
+ const rows=[];let j=0;const H=s.hr,ST=['ok','stoerung','abweichend'];
+ s.beats.forEach((b,i)=>{while(j+1<H.length&&H[j+1].t<=b.t)j++;const h=H[j];rows.push([b.t,0,clock(s.start+b.t),h?h.hr:'',b.rr,ST[a.flags[i]||0],h?h.c:'','']) });
+ s.markers.forEach(m=>rows.push([m.t,1,clock(s.start+m.t),'','','','','symptom: '+m.kind]));
+ s.gaps.forEach(g=>{rows.push([g.t0,1,clock(s.start+g.t0),'','','','','verbindung_unterbrochen']);if(g.t1!=null)rows.push([g.t1,1,clock(s.start+g.t1),'','','','','verbindung_wieder_da'])});
+ rows.sort((x,y)=>x[0]-y[0]||x[1]-y[1]);
+ return '﻿'+L.join('\n')+'\n'+rows.map(r=>[r[0],r[2],r[3],r[4],r[5],r[6],q(r[7])].join(';')).join('\n')+'\n';
+}
+function aiPrompt(s){const a=s.summary;return `Ich lade dir eine CSV-Datei aus meiner App „Pulsprotokoll“ hoch (Brustgurt Polar H6, Messart: ${TYPES[s.type]}, ${fmtDate(s.start)}, Dauer ${fmtDur(a.dur)}).
+Aufbau: Kopfzeilen mit „#“ enthalten Metadaten und bereits berechnete Kennwerte. Danach eine Zeile pro Herzschlag (Trennzeichen „;“): zeit_ms (seit Start), uhrzeit, puls_bpm, rr_ms (Abstand zum vorherigen Schlag), rr_status (ok / stoerung / abweichend), kontakt (1/0), ereignis (Symptom-Markierungen, Verbindungslücken).
+
+Bitte:
+1. Lies die Datei mit Code ein und prüfe die Kennwerte aus dem Kopf nach.
+2. Beschreibe den Pulsverlauf (Phasen, Spitzen, Erholung) und die Zeit in den Pulszonen.
+3. Bewerte die HRV (RMSSD, SDNN, pNN50) vorsichtig im Kontext der Messart – während Belastung ist HRV nur eingeschränkt aussagekräftig.
+4. Untersuche die als „abweichend“ markierten Schläge: Muster (z. B. kurz-lang wie bei Extraschlägen), Häufung, Zeitpunkte – und ob sie zu Symptom-Markierungen passen. Unterscheide, wo es eher Messstörungen sein könnten.
+5. Erstelle anschauliche Diagramme (Pulsverlauf mit Markierungen, RR-Verlauf, Poincaré-Plot).
+6. Fasse alles wie ein strukturiertes Messprotokoll zusammen und liste Fragen, die ich einem Arzt stellen könnte.
+
+Wichtig: Stelle keine Diagnose. Der Gurt liefert nur RR-Abstände, kein EKG – Rhythmusstörungen lassen sich damit nicht sicher erkennen. Weise auf Unsicherheiten hin.${s.note?'\nMeine Notiz zur Messung: '+s.note:''}`}
+
+function printReport(s){
+ if(inFrame){info('Drucken in der Vorschau gesperrt','In der installierten App öffnet sich hier der Druckdialog. Dort „Als PDF speichern“ wählen.');return}
+ const a=s.summary,mk=(fn,W,H)=>{const c=document.createElement('canvas');fn(c,W,H);return c.toDataURL('image/png')};
+ const hrImg=mk((c,W,H)=>drawHr(c,s.hr.filter(h=>h.c!==0),{t0:0,t1:a.dur,maxHr:a.maxHr,markers:s.markers,gaps:s.gaps,W,H}),900,260);
+ const rrImg=mk((c,W,H)=>drawRr(c,s.beats,a.flags,{t0:0,t1:a.dur,W,H}),900,220);
+ const pcImg=mk((c,W,H)=>drawPoincare(c,s.beats,a.flags,{W,H}),420,420);
+ const zn=['unter Zone 1','Zone 1 (50–60 %)','Zone 2 (60–70 %)','Zone 3 (70–80 %)','Zone 4 (80–90 %)','Zone 5 (90–100 %)'];
+ $('#report').innerHTML=`<h1>Messprotokoll Herzfrequenz</h1>
+ <div>${esc(TYPES[s.type])} · ${esc(fmtDate(s.start))} · Dauer ${esc(fmtDur(a.dur))} · Sensor: ${esc(s.sensor.name)}${s.sensor.demo?' (DEMO – simulierte Werte)':''} (Brustgurt, Puls und RR-Abstände)</div>
+ <section><h2>Kennwerte</h2><div class="two"><table>
+ <tr><td>Puls Durchschnitt</td><td class="n">${r0(a.hrAvg)} bpm</td></tr><tr><td>Puls Minimum / Maximum</td><td class="n">${r0(a.hrMin)} / ${r0(a.hrMax)} bpm</td></tr>
+ ${a.hrRest!=null?`<tr><td>Ruhepuls</td><td class="n">${r0(a.hrRest)} bpm</td></tr>`:''}<tr><td>Maximalpuls (Zonen)</td><td class="n">${a.maxHr} bpm</td></tr>
+ <tr><td>Herzschläge erfasst</td><td class="n">${a.beats}</td></tr></table><table>
+ <tr><td>RMSSD</td><td class="n">${r0(a.rmssd)} ms</td></tr><tr><td>SDNN</td><td class="n">${r0(a.sdnn)} ms</td></tr><tr><td>pNN50</td><td class="n">${r1(a.pnn50)} %</td></tr>
+ <tr><td>Störanteil / abweichende Schläge</td><td class="n">${r1(a.bad/Math.max(1,a.beats)*100)} % / ${r1(a.devPct)} %</td></tr><tr><td>Mögliche Extraschläge</td><td class="n">${a.ext.length}</td></tr></table></div>
+ <p><b>Rhythmus-Hinweis:</b> ${esc(a.rhythm.txt)}</p></section>
+ <section><h2>Pulsverlauf mit Zonen und Symptom-Markierungen</h2><img src="${hrImg}" alt=""></section>
+ <section><h2>RR-Abstände (rot: abweichend, grau ×: Störung)</h2><img src="${rrImg}" alt=""></section>
+ <section class="two"><div><h2>Poincaré-Diagramm</h2><img src="${pcImg}" alt=""></div><div><h2>Zeit in Pulszonen</h2><table>${a.zones.map((z,i)=>`<tr><td>${zn[i]}</td><td class="n">${fmtDur(z)}</td></tr>`).join('')}</table>
+ <h2>Symptom-Markierungen</h2><table>${s.markers.length?s.markers.map(m=>`<tr><td>${esc(clock(s.start+m.t))}</td><td>${esc(m.kind)}</td></tr>`).join(''):'<tr><td>keine</td></tr>'}</table>
+ ${s.note?`<h2>Notiz</h2><p>${esc(s.note)}</p>`:''}</div></section>
+ <div class="foot">Erstellt mit Pulsprotokoll 1.0.0. Kein Medizinprodukt: Der Brustgurt liefert Puls und RR-Abstände, kein EKG. Automatische Hinweise sind keine Diagnose und ersetzen keine ärztliche Untersuchung.</div>`;
+ setTimeout(()=>window.print(),300);
+}
+
+/* ---------- Ansichten ---------- */
+let current='start',detailId=null,histFilter='alle',cache=[];
+function show(v){current=v;$$('.view').forEach(x=>x.classList.toggle('on',x.id==='v-'+v));const tab=v==='detail'?'history':v;
+ $$('nav.tabs button').forEach(x=>{if(x.dataset.go===tab)x.setAttribute('aria-current','page');else x.removeAttribute('aria-current')});window.scrollTo(0,0)}
+function renderSensor(){
+ const st=R.state,on=st==='connected',nm=R.sensor?R.sensor.name:'';
+ $('#sDot').className='dot'+(on?' on':st==='lost'?' err':'');$('#hdrDot').className='dot'+(on?' on':st==='lost'?' err':'');
+ $('#sName').textContent=on?nm+' verbunden':st==='lost'?'Verbindung verloren':'Kein Sensor verbunden';
+ $('#hdrTxt').textContent=on?(R.lastHr&&R.lastContact!==false?R.lastHr+' bpm':nm):st==='lost'?'getrennt':'kein Sensor';
+ let inf='Polar H6 einschalten (Gurt anfeuchten und anlegen)';
+ if(on){inf=(R.lastHr?'Aktuell '+R.lastHr+' bpm':'warte auf Daten …')+(R.lastContact===false?' · kein Hautkontakt':'')+(R.sensor.battery!=null?' · Akku '+R.sensor.battery+' %':'')+(R.sensor.demo?' · simulierte Werte':'')}
+ $('#sInfo').textContent=inf;
+ $('#btnConnect').textContent=on&&!R.sensor.demo?'Trennen':'H6 verbinden';
+ $('#btnStart').disabled=!on;
+ $('#startHint').textContent=on?'':'Zum Starten zuerst einen Sensor verbinden.';
+}
+function setType(t){S.type=t;saveS();$$('#segType button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.v===t));$('#restOpts').style.display=t==='ruhe'?'':'none'}
+function setTimer(m){S.restTimer=m;saveS();$$('#segTimer button').forEach(b=>b.setAttribute('aria-pressed',+b.dataset.v===m))}
+const itemHtml=s=>{const a=s.summary||{};return '<li><button data-id="'+esc(s.id)+'"><span class="t"><span class="tag '+esc(s.type)+'">'+esc(TYPES[s.type])+'</span>'+esc(fmtDate(s.start))+'</span><span class="m">'+fmtDur(a.dur||0)+(s.markers.length?' · ⚠ '+s.markers.length:'')+(s.sensor.demo?' · Demo':'')+'</span><span class="r">'+r0(a.hrAvg)+'<small class="mute" style="font-size:12px;font-weight:500"> bpm</small></span></button></li>'};
+async function loadAll(){cache=(await DB.all()).sort((a,b)=>b.start-a.start);return cache}
+async function renderRecent(){await loadAll();const l=$('#recentList');l.innerHTML=cache.slice(0,3).map(itemHtml).join('')||'<li class="mute small" style="padding:10px 0">Noch keine Messungen.</li>'}
+async function renderHistory(){await loadAll();const list=cache.filter(s=>histFilter==='alle'||s.type===histFilter);
+ $('#histList').innerHTML=list.map(itemHtml).join('')||'<li class="mute small" style="padding:10px 0">Keine Messungen.</li>';
+ const rest=cache.filter(s=>s.type==='ruhe'&&s.summary&&!s.sensor.demo).sort((a,b)=>a.start-b.start).slice(-30);
+ const tr=$('#trend');
+ if((histFilter==='alle'||histFilter==='ruhe')&&rest.length>=2){
+  tr.innerHTML='<h3>Ruhemessungen: HRV (RMSSD)</h3><div class="fig" style="height:150px"><canvas id="cT1"></canvas></div><h3>Ruhemessungen: Ruhepuls</h3><div class="fig" style="height:150px"><canvas id="cT2"></canvas></div>';
+  drawSpark($('#cT1'),rest.filter(s=>s.summary.rmssd!=null).map(s=>({t:s.start,v:s.summary.rmssd})),{color:'#111',step:5});
+  drawSpark($('#cT2'),rest.filter(s=>s.summary.hrRest!=null).map(s=>({t:s.start,v:s.summary.hrRest})),{color:'#d3141c',step:2});
+ }else tr.innerHTML=(histFilter==='alle'||histFilter==='ruhe')?'<p class="small mute" style="margin-top:12px">Ab zwei Ruhemessungen erscheint hier dein Verlauf von HRV und Ruhepuls.</p>':'';
+}
+async function openDetail(id){
+ const s=await DB.get('sessions',id);if(!s)return;detailId=id;if(!s.summary)s.summary=analyze(s);
+ const a=s.summary;await loadAll();
+ const others=cache.filter(x=>x.type==='ruhe'&&x.id!==s.id&&x.summary&&x.summary.rmssd!=null&&!x.sensor.demo);
+ let cmp='';if(s.type==='ruhe'&&a.rmssd!=null&&others.length>=3){const m=mean(others.slice(0,14).map(x=>x.summary.rmssd));const p=(a.rmssd-m)/m*100;
+  cmp='<p class="small">Im Vergleich zu deinem Schnitt der letzten Ruhemessungen ('+r0(m)+' ms): <b>'+(p>=0?'+':'')+r0(p)+' %</b>'+(p<-15?' – deutlich niedriger, evtl. Müdigkeit, Stress oder beginnender Infekt.':p>15?' – höher als üblich.':' – im üblichen Bereich.')+'</p>'}
+ const zn=['unter Z1','Zone 1','Zone 2','Zone 3','Zone 4','Zone 5'].map(x=>x.replace(' ','\u00a0')),ztot=a.zones.reduce((x,y)=>x+y,0)||1;
+ const rcol=a.rhythm.lvl==='info'||a.rhythm.lvl==='warn'?' red':'';
+ $('#detail').innerHTML=`<h2><span class="tag ${esc(s.type)}">${esc(TYPES[s.type])}</span>${esc(fmtDate(s.start))}</h2>
+ <p class="mute small">${esc(s.sensor.name)}${s.sensor.demo?' · <b>Demo – simulierte Werte</b>':''} · Dauer ${fmtDur(a.dur)}${a.gapMs>2000?' · Lücken '+fmtDur(a.gapMs):''}</p>
+ <div class="grid">
+  <div class="stat"><span>Ø Puls</span><b>${r0(a.hrAvg)} <small>bpm</small></b></div>
+  <div class="stat"><span>${s.type==='ruhe'?'Ruhepuls':'Maximum'}</span><b>${s.type==='ruhe'?r0(a.hrRest):r0(a.hrMax)} <small>bpm</small></b></div>
+  <div class="stat"><span>Minimum</span><b>${r0(a.hrMin)} <small>bpm</small></b></div>
+  <div class="stat"><span>Dauer</span><b>${fmtDur(a.dur)}</b></div>
+ </div>
+ <h3>Pulsverlauf</h3><div class="fig"><canvas id="cHr"></canvas></div>
+ <div class="zones">${a.zones.map((z,i)=>`<div class="zrow"><span>${zn[i]}</span><div class="zbar"><i style="width:${(z/ztot*100).toFixed(1)}%;background:${ZCOL[i]}"></i></div><b>${fmtDur(z)}</b></div>`).join('')}</div>
+ <p class="small mute">Zonen bezogen auf Maximalpuls ${a.maxHr} bpm.</p>
+ <h3>Herzfrequenzvariabilität${a.hrvFrom?' (ab Minute 1)':''}</h3>
+ <div class="grid"><div class="stat"><span>RMSSD</span><b>${r0(a.rmssd)} <small>ms</small></b></div><div class="stat"><span>SDNN</span><b>${r0(a.sdnn)} <small>ms</small></b></div>
+ <div class="stat"><span>pNN50</span><b>${r1(a.pnn50)} <small>%</small></b></div><div class="stat"><span>Ø RR</span><b>${r0(a.meanNN)} <small>ms</small></b></div></div>
+ ${cmp}${s.type!=='ruhe'?'<p class="small mute">Während Belastung ist die HRV nur eingeschränkt aussagekräftig. Für Trends die Ruhemessung nutzen.</p>':''}
+ <h3>Rhythmus und Signal</h3>
+ <div class="panel${rcol}"><p>${esc(a.rhythm.txt)}</p><p class="small mute">Störanteil ${r1(a.bad/Math.max(1,a.beats)*100)} % · ${a.beats} Schläge erfasst · kein EKG, keine Diagnose</p></div>
+ <h3>RR-Abstände in ms</h3><div class="fig"><canvas id="cRr"></canvas></div>
+ <h3>Punktwolke (Poincaré)</h3><div class="fig sq"><canvas id="cPc"></canvas></div>
+ <p class="small mute">Gleichmäßiger Rhythmus bildet eine schmale Wolke entlang der Diagonale. Rote Punkte: abweichende Schläge.</p>
+ <h3>Symptom-Markierungen</h3>
+ ${s.markers.length?'<ul class="list">'+s.markers.map(m=>`<li style="padding:10px 0"><b>${esc(clock(s.start+m.t))}</b> · ${esc(m.kind)} <span class="mute small">(${fmtDur(m.t)} nach Start)</span></li>`).join('')+'</ul>':'<p class="small mute">Keine Symptome markiert.</p>'}
+ <label class="f"><span>Notiz (z. B. Befinden, Kaffee, Schlaf, Medikamente)</span><textarea id="note">${esc(s.note||'')}</textarea></label>
+ <h3>Exportieren</h3>
+ <div class="row"><button class="btn dark" id="dCsv">⤓ CSV-Datei</button><button class="btn" id="dPdf">Protokoll / PDF</button></div>
+ <div class="row" style="margin-top:10px"><button class="btn" id="dAi">KI-Anleitung kopieren</button><button class="btn ghost-red" id="dDel">Löschen</button></div>
+ <p class="small mute" style="margin-top:12px">Kein Medizinprodukt. Hinweise ersetzen keine ärztliche Untersuchung.</p>`;
+ show('detail');
+ requestAnimationFrame(()=>{drawHr($('#cHr'),s.hr.filter(h=>h.c!==0),{t0:0,t1:a.dur,maxHr:a.maxHr,markers:s.markers,gaps:s.gaps});
+  drawRr($('#cRr'),s.beats,a.flags,{t0:0,t1:a.dur});drawPoincare($('#cPc'),s.beats,a.flags,{})});
+ let nt=null;$('#note').addEventListener('input',e=>{s.note=e.target.value;clearTimeout(nt);nt=setTimeout(()=>DB.put('sessions',s),500)});
+ $('#dCsv').onclick=()=>saveFile(fname(s,'csv'),csvOf(s),'text/csv;charset=utf-8');
+ $('#dPdf').onclick=()=>printReport(s);
+ $('#dAi').onclick=async()=>{const p=aiPrompt(s);try{await navigator.clipboard.writeText(p);toast('Anleitung kopiert – CSV bei der KI hochladen und einfügen')}catch(e){dialog('<h2>KI-Anleitung</h2><textarea style="min-height:260px">'+esc(p)+'</textarea><button class="btn dark block" style="margin-top:12px" data-r="x">Schließen</button>')}};
+ $('#dDel').onclick=async()=>{if(await confirmDlg('Messung löschen?','Die Messung wird endgültig von diesem Handy entfernt.','Löschen')){await DB.del('sessions',s.id);toast('Gelöscht');show('history');renderHistory()}};
+}
+function renderSettings(){const m=maxHrInfo();$('#maxNow').textContent='Aktuell: '+m.v+' bpm';$('#maxSrc').textContent='Quelle: '+m.src;
+ $('#setMax').value=S.maxHrManual||'';$('#setAge').value=S.age||'';$('#setUseMeas').checked=!!S.useMeasured;
+ $('#measInfo').textContent=S.maxHrMeasured?'Bisher gemessen: '+S.maxHrMeasured+' bpm':'Noch kein Wert aus Training/Handball';
+ $$('#segLiveDef button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.v===S.liveMode))}
+
+/* ---------- Ereignisse ---------- */
+$('#btnConnect').onclick=()=>{if(R.sensor&&R.state==='connected'&&!R.sensor.demo){R.sensor.disconnect();R.sensor=null;renderSensor();return}connectReal()};
+$('#btnDemo').onclick=connectDemo;
+$('#segType').onclick=e=>{const v=e.target.dataset&&e.target.dataset.v;if(v)setType(v)};
+$('#segTimer').onclick=e=>{const v=e.target.dataset&&e.target.dataset.v;if(v!=null)setTimer(+v)};
+$('#segLive').onclick=e=>{const v=e.target.dataset&&e.target.dataset.v;if(v)setLiveMode(v)};
+$('#segLiveDef').onclick=e=>{const v=e.target.dataset&&e.target.dataset.v;if(v){S.liveMode=v;saveS();renderSettings()}};
+$('#segFilter').onclick=e=>{const v=e.target.dataset&&e.target.dataset.v;if(v){histFilter=v;$$('#segFilter button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.v===v));renderHistory()}};
+$('#btnStart').onclick=startSession;
+$('#btnStop').onclick=async()=>{if(await confirmDlg('Messung beenden?','Die Messung wird gespeichert und ausgewertet.','Beenden'))stopSession()};
+$('#btnSym').onclick=symptomDialog;
+$('#btnLock').onclick=lock;
+$$('nav.tabs button').forEach(b=>b.onclick=()=>{const g=b.dataset.go;show(g);if(g==='history')renderHistory();if(g==='start')renderRecent();if(g==='settings')renderSettings()});
+document.addEventListener('click',e=>{const it=e.target.closest('.list button[data-id]');if(it)openDetail(it.dataset.id)});
+const numIn=(el,key,lo,hi)=>el.addEventListener('change',()=>{const v=parseInt(el.value,10);S[key]=v>=lo&&v<=hi?v:null;if(el.value&&S[key]==null)toast('Bitte einen Wert zwischen '+lo+' und '+hi+' eingeben');saveS();renderSettings()});
+numIn($('#setMax'),'maxHrManual',120,230);numIn($('#setAge'),'age',10,99);
+$('#setUseMeas').onchange=e=>{S.useMeasured=e.target.checked;saveS();renderSettings()};
+$('#btnResetMeas').onclick=async()=>{if(await confirmDlg('Zurücksetzen?','Der bisher gemessene Höchstwert wird gelöscht.','Zurücksetzen')){S.maxHrMeasured=null;saveS();renderSettings()}};
+$('#btnBackup').onclick=async()=>{const all=await DB.all();const d=new Date();saveFile('pulsprotokoll_sicherung_'+d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate())+'.json',JSON.stringify({app:'pulsprotokoll',v:1,settings:S,sessions:all}),'application/json')};
+$('#fileImport').onchange=async e=>{const f=e.target.files[0];if(!f)return;try{const j=JSON.parse(await f.text());if(j.app!=='pulsprotokoll'||!Array.isArray(j.sessions))throw 0;
+ let n=0;for(const s of j.sessions){if(s&&s.id&&Array.isArray(s.beats)){await DB.put('sessions',s);n++}}toast(n+' Messungen geladen');renderRecent()}catch(err){info('Datei ungültig','Das ist keine Pulsprotokoll-Sicherung.')}e.target.value=''};
+window.addEventListener('resize',()=>{if(current==='detail'&&detailId)DB.get('sessions',detailId).then(s=>{if(s&&s.summary){drawHr($('#cHr'),s.hr.filter(h=>h.c!==0),{t0:0,t1:s.summary.dur,maxHr:s.summary.maxHr,markers:s.markers,gaps:s.gaps});drawRr($('#cRr'),s.beats,s.summary.flags,{t0:0,t1:s.summary.dur});drawPoincare($('#cPc'),s.beats,s.summary.flags,{})}})});
+window.addEventListener('beforeunload',e=>{if(R.session){DB.put('kv',R.session,'current');e.preventDefault();e.returnValue=''}});
+
+/* ---------- Start ---------- */
+(async()=>{
+ await DB.open();
+ const st=await DB.get('kv','settings');if(st)S=Object.assign(S,st);
+ setType(S.type);setTimer(S.restTimer);renderSensor();renderRecent();
+ try{if(navigator.storage&&navigator.storage.persist)navigator.storage.persist()}catch(e){}
+ if(!inFrame&&'serviceWorker'in navigator&&location.protocol==='https:'){navigator.serviceWorker.register('sw.js').catch(()=>{})}
+ const cur=await DB.get('kv','current');
+ if(cur&&cur.beats){const r=await dialog('<h2 data-sticky>Unterbrochene Messung gefunden</h2><p>'+esc(TYPES[cur.type])+' vom '+esc(fmtDate(cur.start))+' mit '+cur.beats.length+' Herzschlägen wurde nicht beendet (z. B. App geschlossen).</p><div class="row" style="margin-top:16px"><button class="btn" data-r="no">Verwerfen</button><button class="btn primary" data-r="yes">Speichern</button></div>');
+  if(r==='yes'){const last=Math.max(0,...cur.beats.map(x=>x.t),...cur.hr.map(x=>x.t));cur.end=cur.start+last;await finishSession(cur)}else await DB.del('kv','current')}
+ if(inFrame)$('#startHint').textContent='Vorschau: Bluetooth ist hier gesperrt – zum Ausprobieren den Demo-Sensor nutzen.';
+})();
+window.__pp={analyze,csvOf,parseHrm,R,S:()=>S,DB,finishSession,openDetail};
+}
+</script>
+</body>
+</html>
